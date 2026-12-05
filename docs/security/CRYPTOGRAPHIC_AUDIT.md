@@ -16,8 +16,8 @@
 | Evaluation Layer | Coverage / Status | Audit Confidence Assessment |
 |---|---|---|
 | **First-Party Code (`src/`, `scripts/`)** | **100% Audited** (7 Crypto Primitive(s) Inventoried across JavaScript (14)) | 🟢 **HIGH** (Direct AST & SAST verified) |
-| **Third-Party Supply Chain** | **97.8%** (134 of 137 dependencies cataloged) | 🟢 HIGH (Known profiles assimilated) |
-| **Overall Audit Confidence Score** | **97.8%** | 🟢 HIGH (2 unassimilated supply chain dependencies) |
+| **Third-Party Supply Chain** | **97.1%** (134 of 138 dependencies cataloged) | 🟢 HIGH (Known profiles assimilated) |
+| **Overall Audit Confidence Score** | **97.1%** | 🟢 HIGH (3 unassimilated supply chain dependencies) |
 
 | **System OS Inventory** | **Pending Update** | 🟡 **Warning** (Local OS crypto components not yet inventoried) |
 
@@ -69,6 +69,7 @@
 | Dependency Name | Version | Package URL (purl) | Status |
 |---|---|---|---|
 | `dbsc-express-demo` | 1.1.0 | `pkg:npm/dbsc-express-demo@1.1.0` | 🟡 Unassimilated (No upstream CBOM) |
+| `dependabot/fetch-metadata` | v3.1.0 | `pkg:github/dependabot/fetch-metadata@v3.1.0` | 🟡 Unassimilated (No upstream CBOM) |
 | `fastify-plugin` | 6.0.1 | `pkg:npm/fastify-plugin@6.0.1` | 🟡 Unassimilated (No upstream CBOM) |
 
 ### ⚛️ Post-Quantum Cryptography (PQC) Modernization Roadmap
