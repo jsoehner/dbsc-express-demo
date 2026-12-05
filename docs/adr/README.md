@@ -18,5 +18,4 @@ This directory contains the Architectural Decision Records (ADRs) for the projec
 | 0009 | [Automated SBOM & CBOM Supply Chain Governance](0009-automated-sbom-cbom-supply-chain-governance.md) | 2026-10-11 | Accepted | Integrate automated dual-engine SBOM (Syft), CBOM (cbomkit), AST crypto scanning, and CI test harness. |
 | 0010 | [Hybrid Post-Quantum Cryptography (PQC) TLS & Audit Signing Migration](0010-hybrid-pqc-tls-and-audit-migration.md) | 2026-11-17 | Accepted | Enable `X25519MLKEM768` hybrid TLS 1.3 key exchange and `ML-DSA-65` (FIPS 204) security audit signing via `@noble/post-quantum`. |
 | 0011 | [Strict CSP External JS Modules, Startup DB Migrations, and DBSC Rate-Limit Hardening](0011-csp-external-scripts-startup-migrations-and-rate-limiting.md) | 2026-11-17 | Accepted | Externalize UI scripts for strict `script-src 'self'` CSP, run `getMigrations()` on startup, and return JSON rate-limit responses. |
-
-
+| ADR-0013 | [Adopt jsi-depend-manager GitHub Action](./0013-adopt-jsi-depend-manager-governance.md) | Accepted | 2026-12-05 | Dependabot Governance |
