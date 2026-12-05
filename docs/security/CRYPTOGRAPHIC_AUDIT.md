@@ -44,7 +44,7 @@
 | **`@noble/curves (JS Elliptic Curve & RSA Primitives (ECDSA / Ed25519 / X25519 / RSA))`**<br><sub>ECDSA-P256 / Ed25519 / X25519 / RSA-2048</sub> | signature / signature | 256 / 2048 | **Migrate asymmetric curves to @noble/post-quantum (ML-KEM-768 / ML-DSA-65)** | Assimilated Upstream CBOM: JavaScript Asymmetric & General Cryptographic Library Profile<br>`Dependency: @noble/curves@2.4.0` |
 | **`better-auth (Auth OIDC / WebAuthn Asymmetric Verification (ES256 / RS256 / Ed25519))`**<br><sub>ECDSA-P256 / RSA-2048 / Ed25519</sub> | signature / signature | 256 / 2048 | **Transition asymmetric OIDC/WebAuthn verifiers to ML-DSA (FIPS 204)** | Assimilated Upstream CBOM: Session, OIDC & CSRF Cryptographic Specification<br>`Dependency: better-auth@1.7.29` |
 | **`dbsc-toolkit (DBSC Hardware-Bound Session Proof-of-Possession JWT (ES256 / RS256))`**<br><sub>ECDSA-P256 / RSA-2048</sub> | signature / signature | 256 / 2048 | **Migrate DBSC hardware-bound proof-of-possession signatures to hybrid ML-DSA-65 (FIPS 204) as W3C DBSC and WebCrypto PQC standards mature** | Assimilated Upstream CBOM: W3C Device Bound Session Credentials (DBSC) Proof-of-Possession Specification<br>`Dependency: dbsc-toolkit@2.16.2` |
-| **`jose (JOSE Asymmetric JWS / JWE Key Management (ES256 / RS256 / EdDSA / ECDH-ES))`**<br><sub>ECDSA-P256 / RSA-2048 / Ed25519</sub> | signature / signature | 256 / 2048 | **Adopt IETF JOSE Post-Quantum ML-DSA (FIPS 204) and ML-KEM (FIPS 203) algorithms** | Assimilated Upstream CBOM: IETF JOSE (RFC 7515 JWS / RFC 7516 JWE / RFC 7519 JWT) Cryptographic Profile<br>`Dependency: jose@6.2.19` |
+| **`jose (JOSE Asymmetric JWS / JWE Key Management (ES256 / RS256 / EdDSA / ECDH-ES))`**<br><sub>ECDSA-P256 / RSA-2048 / Ed25519</sub> | signature / signature | 256 / 2048 | **Adopt IETF JOSE Post-Quantum ML-DSA (FIPS 204) and ML-KEM (FIPS 203) algorithms** | Assimilated Upstream CBOM: IETF JOSE (RFC 7515 JWS / RFC 7516 JWE / RFC 7519 JWT) Cryptographic Profile<br>`Dependency: jose@6.3.0` |
 
 ### 🔒 Classical Symmetric & Digest Assets
 
@@ -60,7 +60,7 @@
 | `cookie-signature (Express Signed Cookie HMAC-SHA256 MAC)` | mac | 256 | Quantum-Resistant (Grover's proof) | Assimilated Upstream CBOM: Express Cookie HMAC-SHA256 Signing Specification<br>`Dependency: cookie-signature@1.0.6` |
 | `cookie-signature (Express Signed Cookie HMAC-SHA256 MAC)` | mac | 256 | Quantum-Resistant (Grover's proof) | Assimilated Upstream CBOM: Express Cookie HMAC-SHA256 Signing Specification<br>`Dependency: cookie-signature@1.2.2` |
 | `dbsc-toolkit (DBSC Challenge & Session Binding Digest)` | hash | 256 | Quantum-Resistant (Grover's proof) | Assimilated Upstream CBOM: W3C Device Bound Session Credentials (DBSC) Proof-of-Possession Specification<br>`Dependency: dbsc-toolkit@2.16.2` |
-| `jose (JOSE Symmetric JWE Content Encryption & HMAC (A256GCM / HS256))` | block-cipher | 256 | Quantum-Resistant (Grover's proof) | Assimilated Upstream CBOM: IETF JOSE (RFC 7515 JWS / RFC 7516 JWE / RFC 7519 JWT) Cryptographic Profile<br>`Dependency: jose@6.2.19` |
+| `jose (JOSE Symmetric JWE Content Encryption & HMAC (A256GCM / HS256))` | block-cipher | 256 | Quantum-Resistant (Grover's proof) | Assimilated Upstream CBOM: IETF JOSE (RFC 7515 JWS / RFC 7516 JWE / RFC 7519 JWT) Cryptographic Profile<br>`Dependency: jose@6.3.0` |
 
 ### ⚠️ Unassimilated Third-Party Binaries & Cryptographic Blind Spots
 
