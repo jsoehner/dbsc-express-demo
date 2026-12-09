@@ -23,6 +23,8 @@ database.db
 *.db-shm
 *.db-wal
 *.db-journal
+*.sqlite-shm
+*.sqlite-wal
 # Environment
 .env
 .env.local
