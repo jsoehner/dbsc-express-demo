@@ -1,7 +1,7 @@
 # ADR 0003: Switch to Debian-based Node.js images in Docker
 
 ## Status
-Accepted
+Superseded by [ADR 0014](0014-migrate-docker-base-images-to-alpine.md)
 
 ## Date
 2026-09-14

@@ -94,20 +94,14 @@ Here is what happens under the hood:
 
 ## Architectural Decision Records (ADRs)
 
-We maintain Architectural Decision Records in the [`docs/adr/`](docs/adr/) directory to document the rationale, context, and consequences of significant technical and security design choices:
+We maintain Architectural Decision Records in the [`docs/adr/`](docs/adr/) directory to document the rationale, context, and consequences of significant technical and security design choices. Latest decisions:
 
-*   **[ADR 0000](docs/adr/0000-record-architecture-decisions.md)**: Record Architecture Decisions
-*   **[ADR 0001](docs/adr/0001-security-baseline.md)**: Security Baseline & Governance
-*   **[ADR 0002](docs/adr/0002-fix-memory-replay-cache-import.md)**: Fix `ReferenceError` for `MemoryReplayCache` in `server.js`
-*   **[ADR 0003](docs/adr/0003-switch-to-debian-based-node-images.md)**: Switch to Debian-based Node.js images in Docker
-*   **[ADR 0004](docs/adr/0004-standardize-data-directory-in-docker.md)**: Standardize Data Directory within Application Workdir in Docker
-*   **[ADR 0005](docs/adr/0005-security-testing-workflow-hardening.md)**: Security Testing Workflow Hardening and Reporting-Mode Trivy Scanning
-*   **[ADR 0006](docs/adr/0006-security-pipeline-audit-results.md)**: Security Pipeline Audit Results
-*   **[ADR 0007](docs/adr/0007-consolidate-security-governance-and-pin-workflow-shas.md)**: Consolidate Security Governance, Pin Action SHAs, and Retire Redundant Testing Workflow
-*   **[ADR 0008](docs/adr/0008-dual-engine-bom-governance-and-workflow-standardization.md)**: Dual-Engine BOM Governance, Action Pinning, and Workflow Standardization
-*   **[ADR 0009](docs/adr/0009-automated-sbom-cbom-supply-chain-governance.md)**: Automated SBOM and CBOM Supply Chain Governance
-*   **[ADR 0010](docs/adr/0010-hybrid-pqc-tls-and-audit-migration.md)**: Hybrid Post-Quantum Cryptography (PQC) TLS & Audit Signing Migration
-*   **[ADR 0011](docs/adr/0011-csp-external-scripts-startup-migrations-and-rate-limiting.md)**: Strict CSP External JS Modules, Startup DB Migrations, and DBSC Rate-Limit Hardening
+- **[ADR-0014: Migrate Docker Base Images to Alpine](docs/adr/0014-migrate-docker-base-images-to-alpine.md)** — Eliminates 235 OS CVEs by moving to `node:26-alpine` with a musl-compatible native build (supersedes ADR-0003).
+- **[ADR-0013: Adopt jsi-depend-manager GitHub Action](docs/adr/0013-adopt-jsi-depend-manager-governance.md)** — Standardizes Dependabot governance via the jsi-depend-manager action.
+- **[ADR-0012: Adopt `jsi-build-verify` Reusable Workflow](docs/adr/0012-adopt-jsi-build-verify-functional-verification.md)** — Automates build and functional verification gates via a reusable workflow.
+- **[ADR-0011: Strict CSP External JS Modules, Startup DB Migrations, and DBSC Rate-Limit Hardening](docs/adr/0011-csp-external-scripts-startup-migrations-and-rate-limiting.md)** — Externalizes UI scripts for strict CSP, runs startup migrations, and hardens rate-limit responses.
+
+To learn more about the project's full architectural and security decision history, visit the complete ADR index in [docs/adr/README.md](docs/adr/README.md).
 
 ## Security Audit Summary
 
