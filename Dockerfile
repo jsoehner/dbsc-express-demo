@@ -16,9 +16,6 @@ RUN mkdir -p data && chown node:node data
 # Set the database URL for the build process
 ENV DATABASE_URL=./data/db.sqlite
 
-# Generate localhost certs inside the builder
-RUN openssl req -nodes -new -x509 -keyout server.key -out server.cert -days 365 -subj "/CN=localhost"
-
 # Run migrations to generate the local SQLite database
 RUN MIGRATION=1 node -e "import('./server.js')"
 
@@ -27,25 +24,20 @@ FROM node:26-slim AS runner
 
 WORKDIR /app
 
-# Install openssl for the runner
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+# Install openssl for runtime certificate generation
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 
-# Set ownership of the working directory
-RUN chown node:node /app
-
-# Create data and logs directories for the runner
-RUN mkdir -p data logs && chown node:node data logs
+# Set ownership of the working directory and runtime directories
+RUN mkdir -p data certs logs && chown -R node:node /app
 
 # Switch to the non-root user early
 USER node
 
-# Copy files from builder with correct ownership
+# Copy files from builder with correct ownership (no baked TLS private keys)
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules
 COPY --chown=node:node --from=builder /app/public ./public
 COPY --chown=node:node --from=builder /app/server.js ./server.js
-COPY --chown=node:node --from=builder /app/server.cert ./server.cert
-COPY --chown=node:node --from=builder /app/server.key ./server.key
 COPY --chown=node:node --from=builder /app/data/db.sqlite ./data/db.sqlite
 
 # Set the database URL for the runner
@@ -57,5 +49,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "import('node:https').then(({default:h})=>{const r=h.request({hostname:'localhost',port:3000,path:'/health',rejectUnauthorized:false},res=>process.exit(res.statusCode===200?0:1));r.on('error',()=>process.exit(1));r.end();})"
 
-# Start the application
-CMD ["node", "server.js"]
+# Generate ephemeral localhost TLS cert/key at runtime if none were mounted, then start server
+CMD ["sh", "-c", "if [ ! -f \"${HTTPS_KEY_PATH:-certs/server.key}\" ] || [ ! -f \"${HTTPS_CERT_PATH:-certs/server.cert}\" ]; then openssl req -nodes -new -x509 -keyout certs/server.key -out certs/server.cert -days 365 -subj '/CN=localhost' && chmod 600 certs/server.key; fi && exec node server.js"]

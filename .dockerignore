@@ -3,4 +3,5 @@ node_modules
 .env
 db.sqlite
 test-cookie.js
+certs/
 check.js
