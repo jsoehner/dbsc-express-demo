@@ -46,9 +46,14 @@ echo "🔒 Starting DBSC Demo Container..."
 echo "Access the app at: https://localhost:3000"
 echo "Press Ctrl+C to stop the container."
 echo "--------------------------------------------------------"
+# Generate a random session secret if one isn't provided (C1 fix). The secret
+# is never baked into the image; it is injected at runtime. A fresh random
+# secret per run means sessions don't persist across runs — acceptable for a
+# demo. Set BETTER_AUTH_SECRET to use a fixed secret.
+AUTH_SECRET="${BETTER_AUTH_SECRET:-$(openssl rand -hex 32)}
 
 # Run the container
 # --rm: Automatically remove the container when it exits
-# -it: Interactive terminal
 # -p: Map port 3000
-docker run -p 3000:3000 --rm $TARGET_IMAGE
+# -e BETTER_AUTH_SECRET: session signing secret (required; see C1 fix)
+docker run -p 3000:3000 --rm -e BETTER_AUTH_SECRET="$AUTH_SECRET" $TARGET_IMAGE

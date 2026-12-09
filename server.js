@@ -105,8 +105,21 @@ setInterval(() => {
   }
 }, 1000 * 60 * 60).unref(); // Run every hour without keeping event loop alive
 
+// C1 fix (security-audit-report.md §4.1): Better Auth falls back to a public
+// default secret when none is configured, and only throws when NODE_ENV=production.
+// Require a real secret at runtime so the default can never engage. Build-time
+// migrations (MIGRATION=1) sign nothing, so they are exempt.
+const authSecret = process.env.BETTER_AUTH_SECRET;
+if (!process.env.MIGRATION && (!authSecret || authSecret.length < 32)) {
+  throw new Error(
+    "BETTER_AUTH_SECRET must be set to a random string of at least 32 characters. " +
+    "Without it, Better Auth uses a public default secret that allows session forgery."
+  );
+}
+
 // Initialize Better Auth with DBSC plugin
 export const auth = betterAuth({
+  secret: authSecret,
   baseURL: process.env.BASE_URL || "https://localhost:3000",
   database: db,
   emailAndPassword: { enabled: true },
