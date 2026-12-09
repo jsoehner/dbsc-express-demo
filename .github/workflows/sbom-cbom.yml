@@ -38,3 +38,12 @@ jobs:
           comment-pr: 'true'
           upload-artifacts: 'true'
           retention-days: '90'
+
+      - name: Fetch OCI Image CBOM
+        run: python3 scripts/fetch_oci_cbom.py docker.io/library/alpine:latest
+
+      - name: Analyze CBOM & PQC Risk
+        run: python3 scripts/analyze_cbom.py oss/cbom.cyclonedx.json -o oss/pqc_risk_report.md
+
+      - name: Enrich Python SBOM
+        run: python3 scripts/enrich_sbom_python.py oss/sbom.cyclonedx.json .
