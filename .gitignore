@@ -23,7 +23,6 @@ database.db
 *.db-shm
 *.db-wal
 *.db-journal
-
 # Environment
 .env
 .env.local
@@ -41,3 +40,10 @@ coverage/
 findings-table.md
 semgrep-results.json
 trivy-results.json
+
+# >>> security-scan-scope-hygiene (managed) >>>
+security-scan/
+security-remediation/
+piolium/
+.vvaharness/
+# <<< security-scan-scope-hygiene (managed) <<<

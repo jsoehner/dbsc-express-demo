@@ -1,0 +1,13 @@
+# >>> security-scan-scope-hygiene (managed) >>>
+security-scan/
+security-remediation/
+piolium/
+.vvaharness/
+.github/scripts/
+scripts/adr_security_gatekeeper.py
+scripts/analyze_cbom.py
+scripts/enrich_sbom_python.py
+scripts/fetch_oci_cbom.py
+scripts/known_cbom_catalog.json
+scripts/scan_crypto_ast.py
+# <<< security-scan-scope-hygiene (managed) <<<
