@@ -1,7 +1,9 @@
 # --- Builder Stage ---
-FROM node:26 AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
+# Build tools for better-sqlite3 native compilation (node-gyp)
+RUN apk add --no-cache python3 make g++
 
 # Copy package files and install all dependencies (including dev)
 COPY package*.json ./
@@ -20,12 +22,15 @@ ENV DATABASE_URL=./data/db.sqlite
 RUN MIGRATION=1 node -e "import('./server.js')"
 
 # --- Runner Stage ---
-FROM node:26-slim AS runner
+FROM node:26-alpine AS runner
 
 WORKDIR /app
 
 # Install openssl for runtime certificate generation
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache openssl
+
+# Upgrade bundled npm to fix CVEs in npm's bundled tar/glob/minimatch
+RUN npm install -g npm@latest
 
 # Set ownership of the working directory and runtime directories
 RUN mkdir -p data certs logs && chown -R node:node /app
