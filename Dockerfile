@@ -30,7 +30,11 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 
 # Upgrade bundled npm to fix CVEs in npm's bundled tar/glob/minimatch
-RUN npm install -g npm@latest
+# Upgrade bundled npm to fix CVEs in npm's bundled tar/glob/minimatch.
+# Pinned to an exact version so builds are reproducible and the upgrade
+# cannot silently pull a newer (unvetted) release. Bump deliberately after
+# reviewing the changelog; see .trivyignore for accepted bundled-dep CVEs.
+RUN npm install -g npm@12.2.3
 
 # Set ownership of the working directory and runtime directories
 RUN mkdir -p data certs logs && chown -R node:node /app
