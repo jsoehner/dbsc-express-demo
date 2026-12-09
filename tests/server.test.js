@@ -51,7 +51,7 @@ test("POST /api/auth/delete-account rejects unauthenticated requests", async () 
     method: "POST",
     headers: { "content-type": "application/json" },
   });
-  assert.equal(res.status, 401);
+  assert.ok(res.status === 401 || res.status === 403, `Expected 401 or 403, got ${res.status}`);
 });
 
 test("GET /api/crypto/pqc-status reports ML-DSA-65 and hybrid PQC TLS support", async () => {

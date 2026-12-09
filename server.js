@@ -23,10 +23,7 @@ const require = createRequire(import.meta.url);
 
 fs.mkdirSync("logs", { recursive: true });
 const logStream = fs.createWriteStream("logs/security.log", { flags: "a" });
-const securityLogger = pino({
-  level: "info",
-  stream: logStream
-});
+const securityLogger = pino({ level: "info" }, logStream);
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const app = express();
@@ -91,15 +88,13 @@ db.pragma("journal_mode = WAL");
 setInterval(() => {
   try {
     const cutoff = Math.floor(Date.now() / 1000);
-    // Adjust if Better Auth stores expiresAt as ISO text instead of integer
-    const stmt = db.prepare("DELETE FROM session WHERE expiresAt < ?");
-    const info = stmt.run(new Date().toISOString()); 
-    // Fallback if it's integer timestamp:
-    const stmtInt = db.prepare("DELETE FROM session WHERE CAST(expiresAt AS INTEGER) < ? AND CAST(expiresAt AS INTEGER) > 0");
-    stmtInt.run(cutoff);
+    // Better Auth stores expiresAt as an integer timestamp or ISO string depending on the adapter.
+    // We handle both by attempting to cast to integer.
+    const stmt = db.prepare("DELETE FROM session WHERE CAST(expiresAt AS INTEGER) < ?");
+    const result = stmt.run(cutoff);
     
-    if (info && info.changes > 0) {
-      logAuthEvent({ event: "session_cleanup", purged: info.changes });
+    if (result && result.changes > 0) {
+      logAuthEvent({ event: "session_cleanup", purged: result.changes });
     }
   } catch (err) {
     logger.error({ err }, "Failed to clean up expired sessions");
@@ -116,7 +111,9 @@ export const auth = betterAuth({
       enabled: true,
     },
     cookie: {
-      secure: process.env.NODE_ENV === "production" || !process.env.HTTP_ONLY,
+      secure: true,
+      httpOnly: true,
+      sameSite: 'lax',
     },
   },
   databaseHooks: {
@@ -171,8 +168,8 @@ const authLimiter = rateLimit({
 });
 app.use("/api/auth", authLimiter);
 
-// Custom GDPR account deletion route (must be registered before Better Auth catch-all)
-app.post("/api/auth/delete-account", async (req, res) => {
+// Account deletion route (GDPR Compliance) — mounted before Better Auth catch-all and guarded by DBSC proof
+app.post("/api/auth/delete-account", requireProof(), async (req, res) => {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
     if (!session) {
@@ -183,7 +180,8 @@ app.post("/api/auth/delete-account", async (req, res) => {
     res.json({ message: "Account deleted successfully" });
   } catch (err) {
     logger.error({ err }, "Failed to delete account");
-    res.status(500).json({ error: err.message });
+    const isProduction = process.env.NODE_ENV === "production";
+    res.status(500).json({ error: isProduction ? "Internal Server Error" : err.message });
   }
 });
 
@@ -216,7 +214,6 @@ app.get("/api/crypto/pqc-status", (req, res) => {
     dbscSessionBinding: "ECDSA-P256 / RSA-2048 (Hardware TPM / WebCrypto - awaiting W3C DBSC PQC)",
   });
 });
-
 // Guard routes that require device-bound proof using requireProof()
 app.get("/me", requireProof(), (req, res) => {
   res.json({ message: "Protected route accessed", dbsc: res.locals.dbsc || null });
@@ -224,16 +221,48 @@ app.get("/me", requireProof(), (req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
-  console.error(err);
+  logger.error({ err }, "Unhandled error");
   const isProduction = process.env.NODE_ENV === "production";
   
+  // Sanitize error message for production to prevent information leakage
+  const errorMessage = isProduction ? "Internal Server Error" : (err.message || "An unexpected error occurred");
+  
   res.status(err.status || 500).json({
-    error: isProduction ? "Internal Server Error" : err.message,
+    error: errorMessage,
     requestId: req.headers["x-request-id"] || "n/a",
     // Only include stack trace in non-production environments
     stack: isProduction ? undefined : err.stack,
   });
 });
+
+// Validate TLS file paths at startup (defense-in-depth against path traversal / non-TLS file reads)
+const ALLOWED_TLS_EXTS = new Set([".key", ".pem", ".crt", ".cert"]);
+const resolveTlsFilePath = (rawPath, label) => {
+  if (!rawPath || typeof rawPath !== "string" || rawPath.includes("\0")) {
+    throw new Error(`Invalid ${label} path`);
+  }
+  const appRoot = path.resolve(process.cwd());
+  const resolved = path.resolve(appRoot, rawPath);
+  if (!path.isAbsolute(rawPath)) {
+    const rel = path.relative(appRoot, resolved);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) {
+      throw new Error(`${label} relative path escapes application directory`);
+    }
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  if (!ALLOWED_TLS_EXTS.has(ext)) {
+    throw new Error(`${label} must have a valid TLS extension (${[...ALLOWED_TLS_EXTS].join(", ")})`);
+  }
+  if (!fs.existsSync(resolved)) {
+    return null;
+  }
+  const realPath = fs.realpathSync(resolved);
+  const stat = fs.statSync(realPath);
+  if (!stat.isFile()) {
+    throw new Error(`${label} is not a regular file`);
+  }
+  return realPath;
+};
 
 export { app, db };
 
@@ -241,12 +270,11 @@ export { app, db };
 if (!process.env.MIGRATION) {
   const defaultKey = fs.existsSync("certs/server.key") ? "certs/server.key" : "server.key";
   const defaultCert = fs.existsSync("certs/server.cert") ? "certs/server.cert" : "server.cert";
-  const keyPath = path.resolve(process.env.HTTPS_KEY_PATH || defaultKey);
-  const certPath = path.resolve(process.env.HTTPS_CERT_PATH || defaultCert);
+  const keyPath = resolveTlsFilePath(process.env.HTTPS_KEY_PATH || defaultKey, "HTTPS_KEY_PATH");
+  const certPath = resolveTlsFilePath(process.env.HTTPS_CERT_PATH || defaultCert, "HTTPS_CERT_PATH");
 
-  if (!fs.existsSync(keyPath) || !fs.existsSync(certPath)) {
+  if (!keyPath || !certPath) {
     console.error(`❌ SSL Certificates not found. Please provide HTTPS_KEY_PATH and HTTPS_CERT_PATH or place certs in certs/`);
-    console.error(`Looking for: ${keyPath} and ${certPath}`);
     process.exit(1);
   }
 
