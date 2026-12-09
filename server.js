@@ -89,10 +89,14 @@ setInterval(() => {
   try {
     const cutoff = Math.floor(Date.now() / 1000);
     // Better Auth stores expiresAt as an integer timestamp or ISO string depending on the adapter.
-    // We handle both by attempting to cast to integer.
-    const stmt = db.prepare("DELETE FROM session WHERE CAST(expiresAt AS INTEGER) < ?");
-    const result = stmt.run(cutoff);
-    
+    // Better Auth may store expiresAt as a unix-seconds integer or an ISO-8601
+    // string depending on the adapter version. Handle both formats and never
+    // purge rows whose timestamp cannot be parsed (CAST failure => no match).
+    const stmt = db.prepare(
+      "DELETE FROM session WHERE (typeof(expiresAt) = 'integer' AND expiresAt < ?)" +
+      " OR (typeof(expiresAt) = 'text' AND strftime('%s', expiresAt) IS NOT NULL AND CAST(strftime('%s', expiresAt) AS INTEGER) < ?)"
+    );
+    const result = stmt.run(cutoff, cutoff);
     if (result && result.changes > 0) {
       logAuthEvent({ event: "session_cleanup", purged: result.changes });
     }

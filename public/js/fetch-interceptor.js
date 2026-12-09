@@ -40,10 +40,15 @@ window.fetch = async function(...args) {
         jwkToPem(bodyParsed.publicKey).then(pem => {
           const pemBox = $("pem-box");
           if (pemBox) {
-            pemBox.innerHTML = `
-              <div style="color:#38bdf8; margin-bottom: 8px; font-weight: bold;">Extracted via WebCrypto:</div>
-              <div style="word-break: break-all;">${pem}</div>
-            `;
+          // Build with DOM APIs so the key material is never parsed as HTML.
+          pemBox.textContent = "";
+          const pemHeader = document.createElement("div");
+          pemHeader.style.cssText = "color:#38bdf8; margin-bottom: 8px; font-weight: bold;";
+          pemHeader.textContent = "Extracted via WebCrypto:";
+          const pemBody = document.createElement("div");
+          pemBody.style.cssText = "word-break: break-all;";
+          pemBody.textContent = pem;
+          pemBox.append(pemHeader, pemBody);
           }
         });
       }
@@ -54,22 +59,36 @@ window.fetch = async function(...args) {
     }
   }
 
-  const logHtml = `
-    <div class="log-entry">
-      <span class="log-time">[${time}]</span> <span class="log-method">${method}</span> <span class="log-url">${url}</span>
-      ${payloadStr ? `<div class="log-payload">${payloadStr}</div>` : ''}
-    </div>
-  `;
+  // Build the log entry with DOM APIs so request-derived strings (url, body)
+  // are rendered as text and never parsed as HTML (fixes DOM XSS).
+  const logEntry = document.createElement("div");
+  logEntry.className = "log-entry";
+  const timeSpan = document.createElement("span");
+  timeSpan.className = "log-time";
+  timeSpan.textContent = `[${time}]`;
+  const methodSpan = document.createElement("span");
+  methodSpan.className = "log-method";
+  methodSpan.textContent = method;
+  const urlSpan = document.createElement("span");
+  urlSpan.className = "log-url";
+  urlSpan.textContent = url;
+  logEntry.append(timeSpan, document.createTextNode(" "), methodSpan, document.createTextNode(" "), urlSpan);
+  if (payloadStr) {
+    const payloadDiv = document.createElement("div");
+    payloadDiv.className = "log-payload";
+    payloadDiv.textContent = payloadStr;
+    logEntry.appendChild(payloadDiv);
+  }
   
   const cryptoLogs = $("crypto-logs");
   const deviceLogs = $("device-logs");
   const targetPanel = isCrypto ? cryptoLogs : deviceLogs;
   
-  if (targetPanel && targetPanel.innerHTML.includes("Waiting for")) {
-    targetPanel.innerHTML = "";
+  if (targetPanel && targetPanel.textContent.includes("Waiting for")) {
+    targetPanel.textContent = "";
   }
   if (targetPanel) {
-    targetPanel.insertAdjacentHTML('afterbegin', logHtml);
+    targetPanel.insertAdjacentElement('afterbegin', logEntry);
   }
 
   // Trigger animation per-request
