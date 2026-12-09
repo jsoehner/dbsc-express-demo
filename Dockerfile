@@ -52,6 +52,10 @@ COPY --chown=node:node --from=builder /app/data/db.sqlite ./data/db.sqlite
 # Set the database URL for the runner
 ENV DATABASE_URL=./data/db.sqlite
 
+# Fix M1 (security-audit-report.md §4.2): sanitize error responses and enable
+# production-mode behavior (Better Auth rate limiting, default-secret guard).
+ENV NODE_ENV=production
+
 # Expose port 3000
 EXPOSE 3000
 
