@@ -11,7 +11,13 @@ Usage:
 
 import sys
 import argparse
+import re
 import subprocess
+
+# The script's status messages contain emoji; Windows consoles default to
+# cp1252 and crash with UnicodeEncodeError on them. Force UTF-8 output.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 DEFAULT_SENSITIVE_PATHS = [
@@ -26,6 +32,28 @@ DEFAULT_SENSITIVE_PATHS = [
     "security-policies/",
     "src/main/java/com/example/demo/security/",
 ]
+
+
+# A --base value flows verbatim into `git diff`. Without validation, a value
+# starting with "-" is parsed as a git option (argument injection in CI
+# contexts), and values with odd characters can silently produce empty diffs
+# that make the gatekeeper pass vacuously. Git ref names allow letters,
+# digits, '.', '_', '-', '/' and must not start with '-' or contain '..'.
+BASE_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+
+
+def validate_base_ref(base):
+    """Reject --base values that are not plausible git refs. Exits 2 on invalid input."""
+    if base is None:
+        return
+    if base.startswith("-") or ".." in base or not BASE_REF_RE.match(base):
+        print(f"❌ Invalid --base value: {base!r}", file=sys.stderr)
+        print(
+            "   Git ref names must not start with '-' or contain '..', and may only",
+            file=sys.stderr,
+        )
+        print("   contain letters, digits, '.', '_', '-', '/'.", file=sys.stderr)
+        sys.exit(2)
 
 def run_git(args):
     try:
@@ -58,6 +86,7 @@ def main():
     parser.add_argument("--actor", default=None, help="Triggering actor")
     parser.add_argument("--paths", nargs="*", default=DEFAULT_SENSITIVE_PATHS, help="List of sensitive path prefixes")
     args = parser.parse_args()
+    validate_base_ref(args.base)
 
     print("🛡️ [ADR Security Gatekeeper] Analyzing changes...")
 
