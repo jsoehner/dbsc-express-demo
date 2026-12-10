@@ -1,2 +1,5 @@
 # Ignore self-signed demo key used for local HTTPS development
 2c05dfd2be85652882520e921a96f5968494e420:server.key:private-key:1
+# False positive: TLS key exchange algorithm name ("X25519MLKEM768") in build verification report
+85ee151990d9bcac48e9f39bf1ab8050393aff44:docs/BUILD_VERIFICATION.md:generic-api-key:64
+
