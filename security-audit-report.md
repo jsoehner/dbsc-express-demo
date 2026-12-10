@@ -9,11 +9,11 @@
 
 After cross-referencing every finding against the current tree, the live posture is:
 
-- **3 open issues** (1 critical, 2 medium) — detailed in §4.
-- **2 findings fixed** by recent hardening commits (ADR-gatekeeper argument injection).
+- **1 open issue** (1 medium — signup user enumeration) — detailed in §4.
+- **4 findings fixed** by hardening commits (ADR-gatekeeper argument injection, C1 default-secret, M1-node-env).
 - **4 findings are false positives** against the current code (SSL cert path traversal — now guarded).
 
-The single highest-leverage remediation is setting `NODE_ENV=production` and `BETTER_AUTH_SECRET` in the Dockerfile runner stage: that one change sanitizes the error handler (fixes M1-node-env) **and** arms Better Auth's default-secret guard, forcing a real secret (closes C1).
+The highest-leverage remediation — requiring a real `BETTER_AUTH_SECRET` and setting `NODE_ENV=production` — is now implemented (commits `2774f68` and `ffb2490`): `server.js` fails closed without a secret and passes it explicitly to `betterAuth()`, the Dockerfile runner sets `NODE_ENV=production`, and `run-docker.sh` injects a random secret at runtime. This closes C1 and M1-node-env.
 
 ## 2. Verdict Refresh — Why the Prior "0 Findings" Verdict Was Wrong
 
@@ -29,11 +29,11 @@ A healthy re-run (piolium lite, 2026-12-09T22:08→22:27Z, 18m46s, all phases Q0
 
 | ID | Finding | Severity | PoC | Current status |
 |----|---------|----------|-----|----------------|
-| C1 | Better Auth default-secret session forgery | **Critical** | executed | **OPEN** |
+| C1 | Better Auth default-secret session forgery | **Critical** | executed | **FIXED** (`2774f68`) |
 | H1 | ADR gatekeeper `--base` argument injection | High | — | **FIXED** (`e782c8d`) |
 | H2 | SSL cert path traversal | High | — | **FALSE POSITIVE** (guarded) |
 | M1 | ADR gatekeeper `--base` argument injection | Medium | — | **FIXED** (`e782c8d`) |
-| M1 | `NODE_ENV` missing → error-handler disclosure | Medium | executed | **OPEN** |
+| M1 | `NODE_ENV` missing → error-handler disclosure | Medium | executed | **FIXED** (`ffb2490`) |
 | M2 | Arbitrary file read via cert env vars | Medium | — | **FALSE POSITIVE** (guarded) |
 | M2 | Server startup path traversal | Medium | — | **FALSE POSITIVE** (guarded, admin-only) |
 | M2 | Signup user enumeration | Medium | executed | **OPEN** |
@@ -47,24 +47,7 @@ A healthy re-run (piolium lite, 2026-12-09T22:08→22:27Z, 18m46s, all phases Q0
 
 ## 4. Open Issues
 
-### 4.1 C1 — Better Auth default-secret session forgery (Critical, pre-auth)
-
-`server.js` initializes `betterAuth()` (better-auth ^1.7.29) without a `secret`, and neither `BETTER_AUTH_SECRET`/`AUTH_SECRET` nor `NODE_ENV` is set in any deployment artifact (verified: no matches in `Dockerfile`, `run-docker.sh`, `build-docker.sh`). The library falls back to its public constant `DEFAULT_SECRET = "better-auth-secret-12345678901234567890"` (`node_modules/better-auth/dist/utils/constants.mjs`) and only throws when `NODE_ENV === "production"` — which never happens in the shipped container. Because `session.cookieCache.enabled` is true, the cache cookie is HMAC-signed with that same secret and trusted for session resolution **without a DB lookup**.
-
-**Impact:** Full authentication bypass / session forgery against any deployed instance. Pre-auth: no credentials, no session, no device binding required. PoC executed — forged cookie pair resolves as an arbitrary user.
-
-**Remediation (high leverage — also fixes M1-node-env):**
-- Set `ENV BETTER_AUTH_SECRET=<≥32 random bytes>` and `ENV NODE_ENV=production` in the Dockerfile runner stage (or inject at runtime).
-- Pass `secret` explicitly to `betterAuth()` so the fallback can never engage.
-- Rotate any sessions issued while the default secret was in use.
-
-### 4.2 M1 — `NODE_ENV` missing → error-handler disclosure (Medium, pre-auth)
-
-The global error handler sanitizes only when `process.env.NODE_ENV === "production"`. `NODE_ENV` is unset in every deployment artifact, so in the shipped container every unhandled error returns the raw `err.message` and full `err.stack` (absolute filesystem paths, SQL fragments, dependency versions) to anonymous callers. PoC executed against the live server; the production control run confirmed the handler sanitizes when the env var is set.
-
-**Remediation:** `ENV NODE_ENV=production` in the Dockerfile runner stage. Keep the handler as defense-in-depth, not the only sanitization layer.
-
-### 4.3 M2 — Signup user enumeration (Medium, pre-auth)
+### 4.1 M2 — Signup user enumeration (Medium, pre-auth)
 
 `POST /api/auth/sign-up/email` returns a distinct `422` / "User already exists" for registered emails, and `public/js/app.js` branches on that message to auto-sign-in. An anonymous attacker can enumerate account existence one address at a time; the only guard is the generic `authLimiter` (100 req / 5 min / IP), and Better Auth's built-in rate limiting is disabled because it defaults to `isProduction` (false here). PoC re-verified: 200 on first registration, 422 on re-registration.
 
@@ -82,12 +65,14 @@ The global error handler sanitizes only when `process.env.NODE_ENV === "producti
 - **Signal handling:** runner `CMD` now execs `node server.js` via `sh -c` (corrects an earlier report that said `CMD ["npm","start"]`).
 - **ADR-gatekeeper argument injection:** `--base` validated against a git-ref pattern (commit `e782c8d`).
 - **check.js production guard:** refuses to run when `NODE_ENV=production` (commit `68966b0`).
+- **Default-secret session forgery (C1, Critical, pre-auth):** Better Auth fell back to its public `DEFAULT_SECRET` when no `secret` was configured and only threw under `NODE_ENV=production` — which the container never set, so the HMAC-signed session-cookie cache was forgeable pre-auth. `server.js` now fails closed without a ≥32-char `BETTER_AUTH_SECRET` (build-time `MIGRATION=1` exempt) and passes `secret` explicitly to `betterAuth()`; `run-docker.sh` injects a random per-run secret at runtime (commit `2774f68`). See ADR-0016.
+- **Error-handler disclosure (M1-node-env, Medium, pre-auth):** the global error handler only sanitizes under `NODE_ENV=production`, which was unset in every deployment artifact, so raw `err.message`/`err.stack` reached anonymous callers. The Dockerfile runner now sets `NODE_ENV=production` (commit `ffb2490`); the handler remains defense-in-depth. See ADR-0016.
 
 ## 6. Compliance & Next Steps
 
 - **Continuous monitoring:** `security-scan.yml` provides Semgrep SAST, Gitleaks secret scanning, and Trivy SCA/container scanning.
 - **Production SSL:** local `openssl` generation is fine for the demo; terminate SSL at a load balancer / ingress with legitimately signed certificates in production.
-- **Priority order:** (1) C1 + M1-node-env via the Dockerfile `NODE_ENV`/`BETTER_AUTH_SECRET` change; (2) M2-signup enumeration hardening; (3) re-run the agentic audit to confirm closure.
+- **Priority order:** C1 + M1-node-env are closed (commits `2774f68`, `ffb2490`). Next: (1) M2-signup enumeration hardening; (2) re-run the agentic audit to confirm closure.
 
 ---
 
