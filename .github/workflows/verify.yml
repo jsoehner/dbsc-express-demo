@@ -10,10 +10,10 @@ permissions:
 
 jobs:
   verify:
-    uses: jsoehner/jsi-build-verify/.github/workflows/jsi-build-verify.yml@05d25b3ea5f4601088352ac23771fcc91f11be4a # v1.0.3
+    uses: jsoehner/jsi-build-verify/.github/workflows/jsi-build-verify.yml@155bb7a346663e8c0ce05a73bda305b0882b10a5 # v1.0.4
     with:
-      workflow_ref: 05d25b3ea5f4601088352ac23771fcc91f11be4a
-      commit_mode: report-only
+      workflow_ref: 155bb7a346663e8c0ce05a73bda305b0882b10a5
+      commit_mode: auto
       fail_on_error: true
       comment_on_pr: true
     secrets:
