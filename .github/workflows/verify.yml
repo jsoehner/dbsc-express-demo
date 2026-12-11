@@ -1,7 +1,8 @@
 name: JSI Build & Functional Verification
 
 on:
-  pull_request:
+  schedule:
+    - cron: '9 5 * * 1' # Weekly (staggered Monday UTC)
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,7 @@ jobs:
       workflow_ref: 155bb7a346663e8c0ce05a73bda305b0882b10a5
       commit_mode: auto
       fail_on_error: true
-      comment_on_pr: true
+      comment_on_pr: false
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OSS_MTLS_CLIENT_CERT: ${{ secrets.OSS_MTLS_CLIENT_CERT }}
