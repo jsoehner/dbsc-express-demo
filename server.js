@@ -8,7 +8,7 @@ import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import Database from "better-sqlite3";
 import { dbsc } from "@dbsc-toolkit/better-auth";
-import { dbsc as dbscMiddleware, requireProof } from "dbsc-toolkit/express";
+import { dbsc as dbscMiddleware, requireProof, captureProofBody } from "dbsc-toolkit/express";
 import { createBetterAuthStorageAdapter } from "@dbsc-toolkit/better-auth/internal";
 import { toNodeHandler } from "better-auth/node";
 import path from "node:path";
@@ -74,6 +74,7 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+app.use(captureProofBody({ limit: 10 * 1024 })); // Preserve raw body bytes for DBSC proof verification
 app.use(express.json({ limit: '10kb' })); // Limit JSON payload size
 app.use(cookieParser());
 app.use(express.static("public"));
@@ -133,20 +134,31 @@ export const auth = betterAuth({
       sameSite: 'lax',
     },
   },
+  user: {
+    deleteUser: {
+      enabled: true,
+    },
+  },
   databaseHooks: {
     session: {
-      create: async (session) => {
-        logAuthEvent({ event: "session_created", userId: session.userId, sessionId: session.id });
+      create: {
+        after: async (session) => {
+          logAuthEvent({ event: "session_created", userId: session.userId, sessionId: session.id });
+        },
       },
-      delete: async (session) => {
-        logAuthEvent({ event: "session_deleted", sessionId: session.id });
-      }
+      delete: {
+        after: async (session) => {
+          logAuthEvent({ event: "session_deleted", sessionId: session.id });
+        },
+      },
     },
     user: {
-      create: async (user) => {
-        logAuthEvent({ event: "user_registered", userId: user.id });
-      }
-    }
+      create: {
+        after: async (user) => {
+          logAuthEvent({ event: "user_registered", userId: user.id });
+        },
+      },
+    },
   },
   plugins: [dbsc({
     onEvent: (evt) => {
@@ -192,7 +204,7 @@ app.post("/api/auth/delete-account", requireProof(), async (req, res) => {
     if (!session) {
       return res.status(401).json({ message: "Unauthorized" });
     }
-    await auth.api.deleteUser({ sessionId: session.session.id });
+    await auth.api.deleteUser({ headers: req.headers, body: {} });
     logAuthEvent({ event: "account_deleted", userId: session.user.id });
     res.json({ message: "Account deleted successfully" });
   } catch (err) {

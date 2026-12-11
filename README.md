@@ -1,4 +1,4 @@
-# DBSC Express Demo (v1.1.0)
+# DBSC Express Demo (v1.0.0)
 
 [![Build Verification](https://img.shields.io/badge/Build%20Verification-VERIFIED%20(2026--12--11)-brightgreen)](docs/BUILD_VERIFICATION.md)
 
