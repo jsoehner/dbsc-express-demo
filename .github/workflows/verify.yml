@@ -2,7 +2,7 @@ name: JSI Build & Functional Verification
 
 on:
   schedule:
-    - cron: '9 5 * * 1' # Weekly (staggered Monday UTC)
+    - cron: '25 4 * * 2' # Weekly off-peak (03:00-07:29 UTC = 10pm-3:30am EST / 11pm-3:30am EDT)
   workflow_dispatch:
 
 permissions:
