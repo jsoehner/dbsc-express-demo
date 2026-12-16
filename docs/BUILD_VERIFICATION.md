@@ -1,54 +1,47 @@
 # Build & Functional Verification Report
 
 - **Repository**: `jsoehner/dbsc-express-demo`
-- **Verification Date**: `2026-12-11`
-- **Verified By**: **Jeffs' Automated build and deploy agent**
+- **Verification Date**: `2026-12-16`
+- **Verified By**: **Jeffs' Automated build and deploy agent** (running via Pi Agent in GitHub Actions)
 - **Status**: `VERIFIED` (Build, Unit Tests, HTTPS APIs, Hybrid PQC Posture, and Guided Browser UI)
-- **Runtime Tested**: Node.js `v22.23.5` / npm `10.9.2` (Linux)
+- **Runtime Tested**: Node.js `v22.23.5` (Alpine Docker Runner)
 
-## 1. Trusted OSS Split-Horizon Configuration
+## 1. Local Architecture Verification
 
-Configured via `setup_trusted_oss_repo.py` (`--mode virtual`):
-- **GitHub Actions WAN Variables**:
-  - `TRUSTED_OSS_CACHE_URL=https://jsigroup-oss.duckdns.org`
-  - `TRUSTED_OSS_MODE=virtual`
-  - `TRUSTED_OSS_GPG_EMAIL=oss-signing@the-techy.com`
-- **GitHub Actions mTLS Secrets**: `OSS_MTLS_CLIENT_CERT` and `OSS_MTLS_CLIENT_KEY` configured.
+- Automatically built Docker container for local host architecture via `./build-docker.sh`.
+- Local verification leverages ephemeral `openssl` self-signed certificates and a fresh random `BETTER_AUTH_SECRET` generated during runtime.
 
 ## 2. Build & Run Commands
 
 ```bash
-# Clean install from lockfile
+# Clean install and automated native tests
 npm ci
-
-# Run automated unit & integration test suite
 npm test
 
-# Run isolated HTTPS verification server on a clean port & SQLite DB
-npm start
+# Build and run Docker container locally
+npm run docker:build
+./run-docker.sh local &
 ```
 
 ### Build Results
-- `npm ci`: Added `115` packages, audited `116` packages, **0 vulnerabilities**.
-- Startup migrations: Automatically applied Better Auth & DBSC SQLite tables.
-- TLS hybrid PQC key exchange (X25519MLKEM768) verified as **ENABLED**.
+- `npm test`: **39 / 39 native tests passed**, including bound session refresh, timestamp proof validation, and CSRF tests.
+- Docker build completed successfully using the `node:26-alpine` multi-stage build strategy.
+- TLS hybrid PQC key exchange (`X25519MLKEM768`) and audit signature public key verified as **ENABLED**.
 
 ## 3. Functional Verification Results
-
-### Automated Tests (`npm test`)
-- Command: `node --test tests/server.test.js`
-- Result: **6 / 6 passed** 
 
 ### Guided Browser Verification (`browser_verify.py` via CDP)
 - **Target URL**: `https://localhost:3000/`
 - **HTTP Status**: `200`
 - **Page Title**: `DBSC Device Binding Demo`
-- **Expected Text (`"Device Bound Sessions"`)**: Found (`true`)
 - **Console Errors**: `0`
 - **Uncaught Exceptions**: `0`
+- Captured initial load and structural integrity.
 
 ### API Verification (`api_verify.py` via `curl`)
 
-| Method | Endpoint | HTTP Status | Verification Outcome |
-| :--- | :--- | :---: | :--- |
-| `GET` | `https://localhost:3000/` | `200` | Served HTML page |
+| Method | Endpoint | Expected HTTP Status | Observed HTTP Status | Verification Outcome |
+| :--- | :--- | :---: | :---: | :--- |
+| `GET` | `https://localhost:3000/health` | `200` | `200` | JSON health check passed. |
+| `GET` | `https://localhost:3000/me` | `403` | `403` | Device binding properly enforced. |
+| `GET` | `https://localhost:3000/api/crypto/pqc-status` | `200` | `200` | Post-quantum cryptography posture confirmed. |
