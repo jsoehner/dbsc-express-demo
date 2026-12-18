@@ -10,6 +10,23 @@ This is a demonstration of Device Bound Session Credentials (DBSC) with Express.
 
 ![DBSC Express Demo Architecture and Data Flow](docs/images/architecture-dataflow.jpg)
 
+```mermaid
+sequenceDiagram
+    participant B as Browser (app.js)
+    participant RL as signUpLimiter
+    participant BA as Better Auth
+    participant DBSC as DBSC Middleware
+
+    B->>RL: POST /api/auth/sign-up/email
+    RL->>BA: Forward (per-email + IPv6-safe limit)
+    BA-->>B: 200 OK { token: null, user }
+    B->>BA: POST /api/auth/sign-in/email
+    BA-->>B: 200 OK + session cookie
+    B->>DBSC: window.initDbsc() -> bind public key
+    B->>DBSC: GET /me (boundFetch + Sec-Session-Response)
+    DBSC-->>B: 200 OK { dbsc }
+```
+
 ### Key Components
 - **Browser / Client (`public/index.html` + `dbsc-toolkit`)**: Supports Native DBSC (`tier=dbsc` via Chromium TPM/Secure Enclave) and automatic Web Crypto polyfill fallback (`window.boundFetch`, `tier=bound`).
 - **Express.js 5 Server (`server.js`)**: Enforces `helmet`, `cors`, `express-rate-limit`, structured `pino-http` logging, and `dbscMiddleware({ storage })` across `/api/auth/*`, `/api/auth/dbsc/*`, `/me`, `/health`, `/api/crypto/pqc-status`, and `/api/auth/delete-account`.
@@ -56,7 +73,7 @@ Once built, you can run the container locally:
 npm run docker:run
 ```
 
-This will run the container and automatically mount the necessary local TLS certificates generated in the `certs/` directory, mapping the container to `https://localhost:3000`.
+This will run the container and automatically mount the necessary local TLS certificates generated in the `certs/` directory, mapping the container to `https://localhost:3000`. `run-docker.sh` also injects a random per-run `BETTER_AUTH_SECRET` unless `BETTER_AUTH_SECRET` is already set in your environment (local `node server.js` runs require `BETTER_AUTH_SECRET` of at least 32 characters).
 
 ## Lessons Learned
 
@@ -77,6 +94,8 @@ During development and UI iteration, several important lessons were learned:
 
 ## Frequently Asked Questions (FAQ)
 
+> See the full FAQ in [docs/FAQ.md](docs/FAQ.md) for additional topics covering anti-enumeration sign-up (`autoSignIn: false`), default-safe error sanitization, and `BETTER_AUTH_SECRET` configuration.
+
 ### Q: Why does my session start as `tier=dbsc` but immediately downgrade to `tier=bound` when I make an API request?
 **A:** This is the expected fallback behavior when Native DBSC network interception is disabled or failing (commonly due to `localhost`, missing HTTPS, or Chromium flag configurations). 
 
@@ -96,10 +115,10 @@ Here is what happens under the hood:
 
 We maintain Architectural Decision Records in the [`docs/adr/`](docs/adr/) directory to document the rationale, context, and consequences of significant technical and security design choices. Latest decisions:
 
+- **[ADR-0017: Anti-Enumeration Sign-Up, Default-Safe Error Handling, and Docker Launch Fix](docs/adr/0017-anti-enumeration-signup-default-safe-errors-and-docker-script-hardening.md)** — Closes sign-up user enumeration (`autoSignIn: false` + per-email rate limit), default-safe error sanitization when `NODE_ENV` is unset, and `run-docker.sh` secret expansion syntax.
+- **[ADR-0016: Fail-Closed Session Secret and Production Mode](docs/adr/0016-security-hardening-fail-closed-session-secret-and-production-mode.md)** — Requires a runtime `BETTER_AUTH_SECRET`, sets `NODE_ENV=production` in the runner image, and injects the secret at runtime.
+- **[ADR-0015: DOM XSS Fix, Format-Agnostic Session Purge, and Pinned npm Upgrade](docs/adr/0015-security-hardening-dom-xss-session-purge-npm-pin.md)** — Closes DOM XSS, fixes hourly session-purge availability, and pins the in-image `npm` upgrade.
 - **[ADR-0014: Migrate Docker Base Images to Alpine](docs/adr/0014-migrate-docker-base-images-to-alpine.md)** — Eliminates 235 OS CVEs by moving to `node:26-alpine` with a musl-compatible native build (supersedes ADR-0003).
-- **[ADR-0013: Adopt jsi-depend-manager GitHub Action](docs/adr/0013-adopt-jsi-depend-manager-governance.md)** — Standardizes Dependabot governance via the jsi-depend-manager action.
-- **[ADR-0012: Adopt `jsi-build-verify` Reusable Workflow](docs/adr/0012-adopt-jsi-build-verify-functional-verification.md)** — Automates build and functional verification gates via a reusable workflow.
-- **[ADR-0011: Strict CSP External JS Modules, Startup DB Migrations, and DBSC Rate-Limit Hardening](docs/adr/0011-csp-external-scripts-startup-migrations-and-rate-limiting.md)** — Externalizes UI scripts for strict CSP, runs startup migrations, and hardens rate-limit responses.
 
 To learn more about the project's full architectural and security decision history, visit the complete ADR index in [docs/adr/README.md](docs/adr/README.md).
 
@@ -111,7 +130,7 @@ A comprehensive security pipeline was executed on this project, covering Threat 
 - **Security Posture**: Verified as high-security with hardware-bound session credentials (DBSC), TLS, and robust rate-limiting.
 - **Compliance**: Meets core requirements for session security and data retention.
 
-See the full audit report in [piolium/final-audit-report.md](piolium/final-audit-report.md) for details.
+See the full audit register and closure status in [security-audit-report.md](security-audit-report.md) (all 2026-12-09 and 2026-12-18 Piolium findings closed).
 
 ## 🔐 SBOM, CBOM & PQC Governance
 

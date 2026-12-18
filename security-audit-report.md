@@ -1,16 +1,16 @@
 # Security Audit Report
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-18
 **Verdict:** SUPERSEDED — the prior "0 findings" verdict is not trustworthy. See §2.
 
 ## 1. Executive Summary
 
 `dbsc-express-demo` is a Node.js/Express demo integrating Better Auth with device-bound session credentials (DBSC) over SQLite. A healthy agentic re-audit (piolium lite, 2026-12-09) found **9 findings: 1 critical, 2 high, 6 medium**, including a **pre-auth session-forgery chain (C1)** that the previous "0 findings" verdict missed entirely.
 
-After cross-referencing every finding against the current tree, the live posture is:
+After cross-referencing every finding against the current tree and applying the 2026-12-18 remediation pass, the live posture is:
 
-- **1 open issue** (1 medium — signup user enumeration) — detailed in §4.
-- **4 findings fixed** by hardening commits (ADR-gatekeeper argument injection, C1 default-secret, M1-node-env).
+- **0 open issues** — all valid findings from the 2026-12-09 and 2026-12-18 Piolium lite audits are resolved.
+- **7 findings fixed** by hardening commits (ADR-gatekeeper argument injection, C1 default-secret, M1-node-env, M2-signup-user-enumeration, and the 2026-12-18 follow-up findings M1-run-docker-broken-secret-generation and M2-error-handler-disclosure-when-node-env-unset).
 - **4 findings are false positives** against the current code (SSL cert path traversal — now guarded).
 
 The highest-leverage remediation — requiring a real `BETTER_AUTH_SECRET` and setting `NODE_ENV=production` — is now implemented (commits `2774f68` and `ffb2490`): `server.js` fails closed without a secret and passes it explicitly to `betterAuth()`, the Dockerfile runner sets `NODE_ENV=production`, and `run-docker.sh` injects a random secret at runtime. This closes C1 and M1-node-env.
@@ -36,8 +36,10 @@ A healthy re-run (piolium lite, 2026-12-09T22:08→22:27Z, 18m46s, all phases Q0
 | M1 | `NODE_ENV` missing → error-handler disclosure | Medium | executed | **FIXED** (`ffb2490`) |
 | M2 | Arbitrary file read via cert env vars | Medium | — | **FALSE POSITIVE** (guarded) |
 | M2 | Server startup path traversal | Medium | — | **FALSE POSITIVE** (guarded, admin-only) |
-| M2 | Signup user enumeration | Medium | executed | **OPEN** |
+| M2 | Signup user enumeration | Medium | executed | **FIXED** (`autoSignIn: false`, `signUpLimiter`, client flow) |
 | M3 | Server startup path traversal | Medium | — | **FALSE POSITIVE** (dup of M2) |
+| M1 (2026-12-18) | `run-docker.sh` unterminated `AUTH_SECRET` expansion | Medium | executed | **FIXED** (closed quote in `run-docker.sh`) |
+| M2 (2026-12-18) | Error-handler disclosure when `NODE_ENV` is unset | Medium | executed | **FIXED** (default-safe `NODE_ENV !== "development"` sanitization, stack omitted) |
 
 **Deduplication notes**
 
@@ -47,11 +49,11 @@ A healthy re-run (piolium lite, 2026-12-09T22:08→22:27Z, 18m46s, all phases Q0
 
 ## 4. Open Issues
 
-### 4.1 M2 — Signup user enumeration (Medium, pre-auth)
+None. All actionable findings from the 2026-12-09 and 2026-12-18 Piolium lite audits have been remediated:
 
-`POST /api/auth/sign-up/email` returns a distinct `422` / "User already exists" for registered emails, and `public/js/app.js` branches on that message to auto-sign-in. An anonymous attacker can enumerate account existence one address at a time; the only guard is the generic `authLimiter` (100 req / 5 min / IP), and Better Auth's built-in rate limiting is disabled because it defaults to `isProduction` (false here). PoC re-verified: 200 on first registration, 422 on re-registration.
-
-**Remediation:** Return a generic sign-up response (or use Better Auth's privacy-preserving / `requireVerificationToken` flow) so success and failure are indistinguishable; remove the auto-sign-in-on-exists fallback; add CAPTCHA or per-destination rate limiting.
+- **M2 — Signup user enumeration (Medium, pre-auth, FIXED):** `server.js` now sets `emailAndPassword.autoSignIn: false` (so Better Auth returns a generic, timing-mitigated `200` with `token: null` for already-registered emails instead of `422`), enables Better Auth's built-in `rateLimit` outside `development`, and adds a per-email `signUpLimiter` (with `ipKeyGenerator` fallback). `public/js/app.js` removes the `"User already exists"` auto-sign-in fallback and performs an explicit sign-in after sign-up.
+- **M1 (2026-12-18) — `run-docker.sh` broken secret generation (Medium, FIXED):** Closed the missing trailing quote on `AUTH_SECRET="${BETTER_AUTH_SECRET:-$(openssl rand -hex 32)}"` and normalized line endings to LF so `bash -n run-docker.sh` passes.
+- **M2 (2026-12-18) — Error-handler disclosure when `NODE_ENV` is unset (Medium, pre-auth, FIXED):** `server.js` now defaults to production-safe error sanitization unless `NODE_ENV === "development"` (both in the global error handler and `/api/auth/delete-account`) and omits `stack` from HTTP error responses.
 
 ## 5. Completed Hardening (historical, still valid)
 
@@ -72,7 +74,7 @@ A healthy re-run (piolium lite, 2026-12-09T22:08→22:27Z, 18m46s, all phases Q0
 
 - **Continuous monitoring:** `security-scan.yml` provides Semgrep SAST, Gitleaks secret scanning, and Trivy SCA/container scanning.
 - **Production SSL:** local `openssl` generation is fine for the demo; terminate SSL at a load balancer / ingress with legitimately signed certificates in production.
-- **Priority order:** C1 + M1-node-env are closed (commits `2774f68`, `ffb2490`). Next: (1) M2-signup enumeration hardening; (2) re-run the agentic audit to confirm closure.
+- **Priority order:** All 2026-12-09 and 2026-12-18 Piolium findings (C1, M1-node-env, M2-signup, M1-run-docker, M2-error-handler) are now fixed and covered by `npm test`. Next: re-run the agentic audit to confirm closure.
 
 ---
 

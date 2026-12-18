@@ -197,3 +197,53 @@ test("[NEG] Unknown routes return 404 without leaking Express internals or stack
   const text = await res.text();
   assert.ok(!text.includes("node_modules"), "404 response must not leak filesystem paths");
 });
+
+test("POST /api/auth/sign-up/email does not leak account existence on duplicate email", async () => {
+  const res = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://localhost:3000",
+    },
+    body: JSON.stringify({
+      email: "signup-test@example.com",
+      password: "DifferentPassword123!",
+      name: "Duplicate User",
+    }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.token, null);
+  assert.equal(body.user?.email, "signup-test@example.com");
+});
+
+test("Global error handler sanitizes errors and omits stack when NODE_ENV is unset", async () => {
+  const prevNodeEnv = process.env.NODE_ENV;
+  delete process.env.NODE_ENV;
+  try {
+    const res = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://localhost:3000",
+      },
+      body: "{",
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error, "Internal Server Error");
+    assert.equal(body.stack, undefined);
+  } finally {
+    if (prevNodeEnv !== undefined) {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
+  }
+});
+
+test("run-docker.sh closes AUTH_SECRET parameter expansion cleanly", () => {
+  const script = fs.readFileSync(path.join(process.cwd(), "run-docker.sh"), "utf8");
+  assert.ok(
+    script.includes('AUTH_SECRET="${BETTER_AUTH_SECRET:-$(openssl rand -hex 32)}"'),
+    "run-docker.sh must properly close AUTH_SECRET quotes and braces"
+  );
+});

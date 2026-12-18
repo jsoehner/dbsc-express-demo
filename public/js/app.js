@@ -120,22 +120,25 @@ async function handleAuth(action, bindDevice = false) {
     if (!res.ok) {
       const errMsg = data.message || data.error?.message || JSON.stringify(data);
       out.classList.remove("flashing");
-      
-      // Auto-fallback to sign-in if they tried to sign up an existing account
-      if (action === "sign-up" && errMsg.includes("User already exists")) {
-        out.style.color = "#fbbf24";
-        out.textContent = "User already exists. Automatically signing in instead...";
-        return handleAuth("sign-in", bindDevice);
-      }
-      
       out.style.color = "var(--danger)";
       out.textContent = `Error: ${errMsg}`;
       return;
     }
 
-    await new Promise(r => setTimeout(r, 600));
-    out.innerHTML += `<div><span style="color:#10b981">✓ Standard session created & cookie received</span></div>`;
-    
+    if (action === "sign-up" && !data.token) {
+      const signInRes = await fetch("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      if (!signInRes.ok) {
+        out.classList.remove("flashing");
+        out.style.color = "var(--danger)";
+        out.textContent = "Unable to sign in. Please verify your credentials and try again.";
+        return;
+      }
+    }
+
     await new Promise(r => setTimeout(r, 600));
     out.innerHTML += `<div><span style="color:#10b981">✓ Standard session created & cookie received</span></div>`;
     

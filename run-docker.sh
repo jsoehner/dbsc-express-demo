@@ -50,7 +50,7 @@ echo "--------------------------------------------------------"
 # is never baked into the image; it is injected at runtime. A fresh random
 # secret per run means sessions don't persist across runs — acceptable for a
 # demo. Set BETTER_AUTH_SECRET to use a fixed secret.
-AUTH_SECRET="${BETTER_AUTH_SECRET:-$(openssl rand -hex 32)}
+AUTH_SECRET="${BETTER_AUTH_SECRET:-$(openssl rand -hex 32)}"
 
 # Run the container
 # --rm: Automatically remove the container when it exits

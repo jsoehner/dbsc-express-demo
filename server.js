@@ -3,7 +3,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import Database from "better-sqlite3";
@@ -123,7 +123,17 @@ export const auth = betterAuth({
   secret: authSecret,
   baseURL: process.env.BASE_URL || "https://localhost:3000",
   database: db,
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // M2 fix (piolium M2-signup-user-enumeration): disabling auto sign-in makes
+    // Better Auth return a generic, timing-mitigated response for already-registered
+    // emails instead of a distinguishable 422, closing the pre-auth account-existence
+    // oracle. The client establishes the session via an explicit sign-in after sign-up.
+    autoSignIn: false,
+  },
+  rateLimit: {
+    enabled: process.env.NODE_ENV !== "development",
+  },
   session: {
     cookieCache: {
       enabled: true,
@@ -196,6 +206,21 @@ const authLimiter = rateLimit({
   message: { error: "Too many authentication requests, please try again later." },
 });
 app.use("/api/auth", authLimiter);
+// M2 fix: per-destination rate limiting for sign-up to slow targeted
+// enumeration and credential-list preparation (defense-in-depth; the generic
+// sign-up response above already removes the existence oracle).
+const signUpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    return email || ipKeyGenerator(req.ip || "");
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many sign-up attempts, please try again later." },
+});
+app.post("/api/auth/sign-up/email", signUpLimiter);
 
 // Account deletion route (GDPR Compliance) — mounted before Better Auth catch-all and guarded by DBSC proof
 app.post("/api/auth/delete-account", requireProof(), async (req, res) => {
@@ -209,8 +234,8 @@ app.post("/api/auth/delete-account", requireProof(), async (req, res) => {
     res.json({ message: "Account deleted successfully" });
   } catch (err) {
     logger.error({ err }, "Failed to delete account");
-    const isProduction = process.env.NODE_ENV === "production";
-    res.status(500).json({ error: isProduction ? "Internal Server Error" : err.message });
+    const isDev = process.env.NODE_ENV === "development";
+    res.status(500).json({ error: isDev ? (err.message || "Internal Server Error") : "Internal Server Error" });
   }
 });
 
@@ -251,16 +276,16 @@ app.get("/me", requireProof(), (req, res) => {
 // Global Error Handler
 app.use((err, req, res, next) => {
   logger.error({ err }, "Unhandled error");
-  const isProduction = process.env.NODE_ENV === "production";
+  const isDev = process.env.NODE_ENV === "development";
   
-  // Sanitize error message for production to prevent information leakage
-  const errorMessage = isProduction ? "Internal Server Error" : (err.message || "An unexpected error occurred");
+  // Sanitize error message unless explicitly in development
+  const errorMessage = isDev ? (err.message || "An unexpected error occurred") : "Internal Server Error";
   
   res.status(err.status || 500).json({
     error: errorMessage,
     requestId: req.headers["x-request-id"] || "n/a",
-    // Only include stack trace in non-production environments
-    stack: isProduction ? undefined : err.stack,
+    // Stack traces are logged server-side only
+    stack: undefined,
   });
 });
 
